@@ -69,29 +69,74 @@ Name: "{autodesktop}\RAM Optimiser"; Filename: "{app}\RamOptimiser.exe"; Tasks: 
 ; the administrator setup runs as. A silent install starts nothing.
 Filename: "{app}\RamOptimiser.exe"; Description: "Start RAM Optimiser"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
-[UninstallRun]
-; Removes the logon tasks that start this copy. Only tasks in the Task Scheduler root folder named RamOptimiser or
-; RamOptimiser-<SID> whose single action runs exactly {app}\RamOptimiser.exe; a task for another copy is left alone.
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "{code:TaskCleanupParams}"; Flags: runhidden; RunOnceId: "RemoveLogonTasks"
-
 [Code]
-// The PowerShell command for [UninstallRun], expanded when setup writes the uninstall log. It uses the Task
-// Scheduler COM object rather than the ScheduledTasks module, so no module file is loaded and the execution
-// policy does not apply. The script holds no double quote (only the two around -Command), and the path is put in
-// single quotes with any single quote doubled, so nothing in it can end the string. $a is cleared on every pass and
-// a task whose definition cannot be read is skipped, so one task is never judged by the last one's action.
-function TaskCleanupParams(Param: String): String;
+// The app's logon task names: RamOptimiser (older builds) or RamOptimiser-<SID>, the SID made of digits and dashes.
+function IsAppTaskName(const Name: String): Boolean;
 var
-  App: String;
+  I: Integer;
+begin
+  Result := Name = 'RamOptimiser';
+  if Result or (Length(Name) <= Length('RamOptimiser-S-1-'))
+    or (Copy(Name, 1, Length('RamOptimiser-S-1-')) <> 'RamOptimiser-S-1-') then
+    Exit;
+  Result := True;
+  for I := Length('RamOptimiser-S-1-') + 1 to Length(Name) do
+    if not (((Name[I] >= '0') and (Name[I] <= '9')) or (Name[I] = '-')) then
+      Result := False;
+end;
+
+// Removes the logon tasks that start this copy: tasks in the Task Scheduler root folder with one of the app's names
+// whose single action runs exactly {app}\RamOptimiser.exe. A task for another copy is left alone. This runs in the
+// uninstaller's own process through the Task Scheduler COM object. An elevated script-host child would start in
+// the user's environment, where a module path or CLR profiler variable could load code at high integrity (run-6
+// item 1). Path is cleared on every pass and on any error, so a task whose definition cannot be read is never judged
+// by the last one's action. Only exec actions have a Path; reading it on any other action fails and skips the task.
+// Tasks are deleted after the walk so the collection is not changed under it.
+procedure RemoveLogonTasks;
+var
+  Service, Folder, Tasks, Task, Actions: Variant;
+  App, Name, Path: String;
+  Doomed: TArrayOfString;
+  I, N: Integer;
 begin
   App := ExpandConstant('{app}\RamOptimiser.exe');
-  StringChangeEx(App, '''', '''''', True);
-  Result := '-NoProfile -NonInteractive -Command "$app=''' + App + '''; ' +
-    '$s=New-Object -ComObject Schedule.Service; $s.Connect(); $f=$s.GetFolder(''\''); ' +
-    'foreach ($t in @($f.GetTasks(1))) { ' +
-    'if ($t.Name -ne ''RamOptimiser'' -and $t.Name -notmatch ''^RamOptimiser-S-1-[0-9-]+$'') { continue }; ' +
-    '$a=$null; try { $a=@($t.Definition.Actions) } catch { continue }; ' +
-    'if ($a.Count -eq 1 -and $a[0].Type -eq 0 -and $a[0].Path.Trim([char]34) -eq $app) { try { $f.DeleteTask($t.Name, 0) } catch { } } }"';
+  try
+    Service := CreateOleObject('Schedule.Service');
+    Service.Connect();
+    Folder := Service.GetFolder('\');
+    Tasks := Folder.GetTasks(1);
+    N := Tasks.Count;
+  except
+    Exit;
+  end;
+  SetArrayLength(Doomed, 0);
+  for I := 1 to N do
+  begin
+    Name := '';
+    Path := '';
+    try
+      Task := Tasks.Item(I);
+      Name := Task.Name;
+      if IsAppTaskName(Name) then
+      begin
+        Actions := Task.Definition.Actions;
+        if Actions.Count = 1 then
+          Path := Actions.Item(1).Path;
+      end;
+    except
+      Path := '';
+    end;
+    if (Path <> '') and (CompareText(RemoveQuotes(Path), App) = 0) then
+    begin
+      SetArrayLength(Doomed, GetArrayLength(Doomed) + 1);
+      Doomed[GetArrayLength(Doomed) - 1] := Name;
+    end;
+  end;
+  for I := 0 to GetArrayLength(Doomed) - 1 do
+    try
+      Folder.DeleteTask(Doomed[I], 0);
+    except
+    end;
 end;
 
 // The app's single-instance mutex is Local\RamOptimiser-<user SID>, and Inno Setup has no constant for a SID, so
@@ -182,10 +227,12 @@ begin
       ', a folder only administrators can change, because its start-up task runs the app as administrator.';
 end;
 
-// The app's machine-wide records (Power Clean's journal, the Startup tab's service records). Per-user settings in
-// %LOCALAPPDATA%\RamOptimiser are kept.
+// At usUninstall, before any file goes: this copy's logon tasks. After: the app's machine-wide records (Power
+// Clean's journal, the Startup tab's service records). Per-user settings in %LOCALAPPDATA%\RamOptimiser are kept.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usUninstall then
+    RemoveLogonTasks;
   if CurUninstallStep = usPostUninstall then
     RegDeleteKeyIncludingSubkeys(HKLM64, 'SOFTWARE\RamOptimiser');
 end;

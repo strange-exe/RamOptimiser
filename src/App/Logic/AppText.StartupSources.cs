@@ -9,6 +9,8 @@ namespace RamOptimiser.App
         public const string OpenStartupSettings = "Open Startup settings";
         /// <summary>A fixed ms-settings URI (learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app); no user data in it.</summary>
         public const string StartupSettingsUri = "ms-settings:startupapps";
+        /// <summary>Shown when an elevated copy could not have Explorer open Settings, or COM security is not in force.</summary>
+        public const string StartupSettingsFailed = "Settings could not be opened from here. Open Settings > Apps > Startup yourself.";
 
         /// <summary>
         /// The words in place of the switch for a row this app can't change: "In Settings" for a packaged app,

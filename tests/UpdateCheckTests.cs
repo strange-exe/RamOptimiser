@@ -753,8 +753,9 @@ namespace RamOptimiser.Tests
             Check("wiring: only two Process.Start calls in the shell, both fixed",
                 Count(shell, "Process.Start(") == 2 && Count(shell, "ProcessStartInfo(AppText.StartupSettingsUri)") == 1
                 && Count(shell, "ProcessStartInfo(UpdateCheck.DownloadPage)") == 1, Count(shell, "Process.Start(").ToString());
-            Check("wiring: every ShellOpen call opens the constant", Count(shell, "ShellOpen.") == 1
-                && Count(shell, "ShellOpen.OpenUnelevated(UpdateCheck.DownloadPage,") == 1);
+            Check("wiring: every ShellOpen call opens a constant", Count(shell, "ShellOpen.") == 2
+                && Count(shell, "ShellOpen.OpenUnelevated(UpdateCheck.DownloadPage,") == 1
+                && Count(shell, "ShellOpen.OpenUnelevated(AppText.StartupSettingsUri,") == 1);
             string shellOpen = Source("App", "ShellOpen.cs");
             Check("wiring: ShellOpen starts no process itself", !shellOpen.Contains("Process.Start") && !shellOpen.Contains("ProcessStartInfo")
                 && shellOpen.Contains("FindWindowSW(") && shellOpen.Contains("QueryActiveShellView(") && shellOpen.Contains("\"ShellExecute\""));

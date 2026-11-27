@@ -320,6 +320,13 @@ namespace RamOptimiser.Tests
             SyncRow(SettingsSyncState.SaveFailed, SettingsSyncEvent.DiskChanged, SettingsSyncState.SaveFailed);
             SyncRow(SettingsSyncState.SaveFailed, SettingsSyncEvent.ReloadOk, SettingsSyncState.InSync);
             SyncRow(SettingsSyncState.SaveFailed, SettingsSyncEvent.ReloadFailed, SettingsSyncState.SaveFailed);
+
+            // run-6 item 3: activation can be signalled by another process, so an elevated copy never re-runs a
+            // failed save on it; the user's next change saves again.
+            Check("sync: activation retries a failed save when not elevated", SettingsSync.RetryOnActivation(SettingsSyncState.SaveFailed, false));
+            Check("sync: activation never retries a failed save when elevated", !SettingsSync.RetryOnActivation(SettingsSyncState.SaveFailed, true));
+            Check("sync: nothing to retry when in sync", !SettingsSync.RetryOnActivation(SettingsSyncState.InSync, false)
+                && !SettingsSync.RetryOnActivation(SettingsSyncState.InSync, true));
         }
     }
 }

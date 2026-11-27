@@ -417,7 +417,7 @@ namespace RamOptimiser.Gui
 
     /// <summary>
     /// Whether the running settings are on disk (P12). A failed save leaves them in force for this run only; the
-    /// next change or window activation saves again. A local change or a changed file decides nothing by itself:
+    /// next change saves again, and so does a window activation when not elevated (RetryOnActivation). A local change or a changed file decides nothing by itself:
     /// the save or reload that follows does. The slider's debounce stays in the UI's timer, outside this machine.
     /// </summary>
     public static class SettingsSync
@@ -434,6 +434,15 @@ namespace RamOptimiser.Gui
                 default:
                     return state;
             }
+        }
+
+        /// <summary>
+        /// Whether a window activation re-runs a failed save. Another process can raise the activation, so an
+        /// elevated copy never saves on it (run-6 item 3); the failure line stays and the user's next change saves.
+        /// </summary>
+        public static bool RetryOnActivation(SettingsSyncState state, bool elevated)
+        {
+            return state == SettingsSyncState.SaveFailed && !elevated;
         }
     }
 

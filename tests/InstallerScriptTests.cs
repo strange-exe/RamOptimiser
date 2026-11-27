@@ -245,31 +245,35 @@ namespace RamOptimiser.Tests
 
         static void UninstallTests(Dictionary<string, List<string>> s, string text)
         {
-            List<string> lines = Lines(s, "[uninstallrun]");
-            Dictionary<string, string> e = lines.Count == 1 ? Entry(lines[0]) : new Dictionary<string, string>();
-            Check("uninstall run: one entry, run once however often the app was installed", lines.Count == 1 && Get(e, "RunOnceId").Length > 0,
-                lines.Count + " entries");
-            Check("uninstall run: the 64-bit System32 PowerShell by absolute path", Get(e, "Filename") == "{sys}\\WindowsPowerShell\\v1.0\\powershell.exe",
-                Get(e, "Filename"));
-            Check("uninstall run: hidden, with parameters built in [Code]", HasFlag(e, "runhidden") && Get(e, "Parameters") == "{code:TaskCleanupParams}",
-                Get(e, "Parameters"));
+            // run-6 item 1: an elevated powershell.exe child would start in the user's environment (PSModulePath,
+            // CLR profiler variables). The cleanup runs in the uninstaller's own process instead, with no child.
+            Check("uninstall: no [UninstallRun] and no PowerShell anywhere in the script", Lines(s, "[uninstallrun]").Count == 0
+                && !text.ToLowerInvariant().Contains("powershell"), Lines(s, "[uninstallrun]").Count + " entries");
 
-            string p = Routine(text, "function TaskCleanupParams(");
-            Check("task cleanup: no profile, never interactive", p.Contains("-NoProfile -NonInteractive"), p.Length + " chars");
-            Check("task cleanup: compares with this install's exe, quotes doubled for PowerShell",
-                p.Contains("ExpandConstant('{app}\\RamOptimiser.exe')") && p.Contains("StringChangeEx("), "");
-            Check("task cleanup: only root-folder tasks", p.Contains("GetFolder(''\\'')") && !p.Contains("GetFolders"), "");
-            Check("task cleanup: only the app's task names", p.Contains("-ne ''" + StartupTask.LegacyTaskName + "''")
-                && p.Contains("-notmatch ''^" + StartupTask.TaskNamePrefix + "S-1-[0-9-]+$''"), "");
-            Check("task cleanup: one exec action whose path is exactly this exe", p.Contains("$a.Count -eq 1")
-                && p.Contains("$a[0].Type -eq 0") && p.Contains("$a[0].Path.Trim([char]34) -eq $app"), "");
+            string p = Routine(text, "procedure RemoveLogonTasks;");
+            string post = Routine(text, "procedure CurUninstallStepChanged(");
+            Check("task cleanup: runs in-process at the uninstall step, before files go",
+                post.Contains("usUninstall then") && post.Contains("RemoveLogonTasks;"), post.Length + " chars");
+            Check("task cleanup: the Task Scheduler COM object, any failure to reach it ends quietly",
+                p.Contains("CreateOleObject('Schedule.Service')") && p.Contains("Service.Connect();"), p.Length + " chars");
+            Check("task cleanup: compares with this install's exe, quotes removed, case-insensitive",
+                p.Contains("ExpandConstant('{app}\\RamOptimiser.exe')") && p.Contains("CompareText(RemoveQuotes(Path), App) = 0"), "");
+            Check("task cleanup: only root-folder tasks, hidden ones included", p.Contains("GetFolder('\\')")
+                && p.Contains("GetTasks(1)") && !p.Contains("GetFolders"), "");
+            string taskNames = Routine(text, "function IsAppTaskName(");
+            Check("task cleanup: only the app's task names", p.Contains("IsAppTaskName(Name)")
+                && taskNames.Contains("'" + StartupTask.LegacyTaskName + "'") && taskNames.Contains("'" + StartupTask.TaskNamePrefix + "S-1-'")
+                && taskNames.Contains("Result := False"), taskNames.Length + " chars");
+            Check("task cleanup: one action whose path is exactly this exe", p.Contains("Actions.Count = 1")
+                && p.Contains("Path := Actions.Item(1).Path;"), "");
             Check("task cleanup: deletes in one place only", Count(p, "DeleteTask") == 1, Count(p, "DeleteTask") + " calls");
-            // A task whose definition cannot be read must never be judged by the previous task's actions.
-            int reset = p.IndexOf("$a=$null; try { $a=@($t.Definition.Actions) } catch { continue }; ", StringComparison.Ordinal);
-            Check("task cleanup: actions reset each pass, an unreadable task is skipped, before the delete check",
-                reset >= 0 && reset < p.IndexOf("$a.Count -eq 1", StringComparison.Ordinal) && Count(p, "$a=") == 2, "");
-            Check("task cleanup: the script has no double quote of its own (only the two around -Command)", Count(p, "\"") == 2,
-                Count(p, "\"") + " double quotes");
+            // A task whose definition cannot be read must never be judged by the previous task's path.
+            int reset = p.IndexOf("Path := '';", StringComparison.Ordinal);
+            Check("task cleanup: path reset each pass and on any error, before the compare",
+                reset >= 0 && reset < p.IndexOf("Task := Tasks.Item(I);", StringComparison.Ordinal) && Count(p, "Path := '';") == 2
+                && reset < p.IndexOf("CompareText(", StringComparison.Ordinal), "");
+            Check("task cleanup: tasks are deleted after the walk, not while it runs",
+                p.LastIndexOf("DeleteTask", StringComparison.Ordinal) > p.LastIndexOf("Tasks.Item(I)", StringComparison.Ordinal), "");
 
             string init = Routine(text, "function InitializeUninstall:");
             string names = Routine(text, "function AppMutexes:");
@@ -292,7 +296,6 @@ namespace RamOptimiser.Tests
                 && names.Contains("'S-1-'") && names.Contains("Ok := False"), names.Length + " chars");
             Check("uninstall: a silent uninstall stops rather than waits", init.Contains("SuppressibleMsgBox(") && init.Contains("IDCANCEL"), "");
 
-            string post = Routine(text, "procedure CurUninstallStepChanged(");
             Check("uninstall: removes the app's machine key", post.Contains("usPostUninstall")
                 && post.Contains("RegDeleteKeyIncludingSubkeys(HKLM64, 'SOFTWARE\\" + AppRegistry.RootName + "')"), post.Length + " chars");
             Check("uninstall: per-user settings are kept", !text.ToLowerInvariant().Contains("{localappdata}")

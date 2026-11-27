@@ -235,12 +235,22 @@ namespace RamOptimiser.Tests
             string checkBody = check < 0 || checkEnd < 0 ? "" : shell.Substring(check, checkEnd - check);
             Check("settings reload waits for a pending slider value", checkBody.Contains("thresholdTimer.IsEnabled"), checkBody);
             Check("settings reload keeps Start with Windows", checkBody.Contains("StartWithWindows = settings.StartWithWindows"), checkBody);
-            Check("settings reload retries a failed save", checkBody.Contains("SettingsSyncState.SaveFailed") && checkBody.Contains("SaveAndApply();"), checkBody);
+            Check("settings reload retries a failed save only as RetryOnActivation allows",
+                checkBody.Contains("if (syncState == SettingsSyncState.SaveFailed) { if (SettingsSync.RetryOnActivation(syncState, elevated)) SaveAndApply(); return; }")
+                && Regex.Matches(checkBody, @"SaveAndApply\(").Count == 1, checkBody);
             Check("save merges hand edits", shell.Contains("SettingsMerge.Merge(baseline, settings,"));
             Check("tray is told when settings are not saved", shell.Contains("syncState == SettingsSyncState.SaveFailed"));
             // A file that could not be read (locked, too big, refused) is never taken for a file of defaults.
-            Check("settings reload only applies a file it could read", checkBody.Contains("SettingsStore.TryLoad(settingsPath, out disk)")
+            Check("settings reload only applies a file it could read", checkBody.Contains("SettingsStore.TryLoad(path, out read) ? read : null")
                 && checkBody.Contains("SettingsSyncEvent.ReloadFailed") && !checkBody.Contains("SettingsStore.Load("), checkBody);
+            // run-6 item 2: activation can be raised by another process, which could also hold settings.ini so an
+            // open waits; both reads on the activation path are bounded and one at a time.
+            Check("settings reload reads only through the bounded reader",
+                checkBody.Contains("settingsReads.TryRun(() => SettingsStore.Stamp(path), SettingsReadLimit, out now)")
+                && checkBody.Contains("settingsReads.TryRun(() => { AppSettings read; return SettingsStore.TryLoad(path, out read) ? read : null; }, SettingsReadLimit, out disk)")
+                && !checkBody.Contains("SettingsStore.Stamp(settingsPath)") && !checkBody.Contains("SettingsStore.TryLoad(settingsPath"), checkBody);
+            Check("settings reads wait a fixed short time", shell.Contains("static readonly TimeSpan SettingsReadLimit = TimeSpan.FromSeconds(2);")
+                && shell.Contains("readonly BoundedRead settingsReads = new BoundedRead();"));
             int save = shell.IndexOf("bool SaveAndApply(AppSettings before)", StringComparison.Ordinal);
             int saveEnd = save < 0 ? -1 : shell.IndexOf("\n        }", save, StringComparison.Ordinal);
             string saveBody = save < 0 || saveEnd < 0 ? "" : shell.Substring(save, saveEnd - save);

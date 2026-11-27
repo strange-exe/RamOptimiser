@@ -467,6 +467,22 @@ namespace RamOptimiser.Tests
             Check("wiring: the settings link follows ShowsStartupSettings", build.Contains("AppText.ShowsStartupSettings(apps, startupApps)"), build);
             Check("wiring: the switch name comes from StartupSwitchName", shell.Contains("AppText.StartupSwitchName(it.Label, it.ByApp, it.Marker)"));
             Check("wiring: the settings button opens the fixed uri", shell.Contains("ProcessStartInfo(AppText.StartupSettingsUri) { UseShellExecute = true }"));
+            // run-6 item 4: elevated, ms-settings: must not be shell-executed in the app's own token, where a
+            // handler registered under the user's HKCU\Software\Classes could run at high integrity.
+            string open = Method(shell, "void OpenStartupSettings()");
+            int route = open.IndexOf("UpdateOpenRoute route = UpdateOpen.Route(elevated || Elevation.IsHighIntegrity(), ComSecurity.Applied);", StringComparison.Ordinal);
+            int copyOnly = open.IndexOf("if (route == UpdateOpenRoute.CopyLink) { StartupSettingsFailed(); return; }", StringComparison.Ordinal);
+            int explorer = open.IndexOf("if (route == UpdateOpenRoute.ExplorerShell)", StringComparison.Ordinal);
+            int start = open.IndexOf("Process.Start(", StringComparison.Ordinal);
+            Check("wiring: settings button takes the download page's route", route >= 0 && copyOnly > route && explorer > copyOnly, open);
+            int ret = explorer < 0 ? -1 : open.IndexOf("return;", explorer, StringComparison.Ordinal);
+            string elevatedBranch = explorer < 0 || ret < 0 ? "" : open.Substring(explorer, ret - explorer);
+            Check("wiring: elevated, Explorer opens Settings and a failure shows the message",
+                elevatedBranch.Contains("ShellOpen.OpenUnelevated(AppText.StartupSettingsUri,") && elevatedBranch.Contains("StartupSettingsFailed()")
+                && !elevatedBranch.Contains("Process.Start"), elevatedBranch);
+            Check("wiring: only the not-elevated path starts Settings itself", start > ret && ret > 0, open);
+            Check("wiring: the failure message says where to go", Method(shell, "void StartupSettingsFailed()").Contains("AppText.StartupSettingsFailed")
+                && AppText.StartupSettingsFailed.Contains("Settings > Apps > Startup"), AppText.StartupSettingsFailed);
             Check("wiring: xaml has the settings button", Regex.IsMatch(xaml, "<Button x:Name=\"OpenStartupSettings\"[^>]*AutomationProperties.Name=\"Open Startup settings\""));
             Check("wiring: xaml activity rows are a named group", Regex.IsMatch(xaml, "<app:GroupPanel x:Name=\"ActivityRows\"[^>]*AutomationProperties.Name=\"Recent activity\""));
         }

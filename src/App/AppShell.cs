@@ -49,6 +49,9 @@ namespace RamOptimiser.App
         AppSettings baseline;
         FileStamp stamp;
         SettingsSyncState syncState = SettingsSyncState.InSync;
+        // Activation's settings.ini reads, which another process can make wait: bounded, one at a time (run-6 item 2).
+        readonly BoundedRead settingsReads = new BoundedRead();
+        static readonly TimeSpan SettingsReadLimit = TimeSpan.FromSeconds(2);
 
         ThemeManager theme;
         Window window;
@@ -1422,10 +1425,19 @@ namespace RamOptimiser.App
 
         /// <summary>
         /// Opens Settings, Apps, Startup, where packaged apps are turned on or off (E24). The URI is a fixed constant
-        /// with no user data in it, so nothing from a row reaches the shell.
+        /// with no user data in it, so nothing from a row reaches the shell. Elevated, it takes the download page's
+        /// route (run-6 item 4): Explorer opens it as the signed-in user, because shell-executing ms-settings: in this
+        /// token would honour a handler the user's own processes can register under HKCU\Software\Classes.
         /// </summary>
         void OpenStartupSettings()
         {
+            UpdateOpenRoute route = UpdateOpen.Route(elevated || Elevation.IsHighIntegrity(), ComSecurity.Applied);
+            if (route == UpdateOpenRoute.CopyLink) { StartupSettingsFailed(); return; }
+            if (route == UpdateOpenRoute.ExplorerShell)
+            {
+                ShellOpen.OpenUnelevated(AppText.StartupSettingsUri, ok => Post(() => { if (!ok) StartupSettingsFailed(); }));
+                return;
+            }
             try
             {
                 using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppText.StartupSettingsUri) { UseShellExecute = true })) { }
@@ -1434,6 +1446,12 @@ namespace RamOptimiser.App
             {
                 ShowStatus(startupErrorRegion, startupError, "Settings could not be opened: " + AppText.Plain(ex.Message, "unknown error") + ".");
             }
+        }
+
+        void StartupSettingsFailed()
+        {
+            if (exiting) return;
+            ShowStatus(startupErrorRegion, startupError, AppText.StartupSettingsFailed);
         }
 
         // ------------------------------------------------------------------ elevation
@@ -2588,22 +2606,28 @@ namespace RamOptimiser.App
         }
 
         /// <summary>
-        /// On window activation (P12, owner decision b): retries a failed save, else reloads settings.ini when its
+        /// On window activation (P12, owner decision b): retries a failed save (not elevated only, see
+        /// SettingsSync.RetryOnActivation), else reloads settings.ini when its
         /// stamp changed. One stat per activation; no FileSystemWatcher. Everything still goes through Parse and
         /// Normalized, and Start with Windows never follows the file (the logon task is its source of truth).
         /// </summary>
         void CheckSettingsFile()
         {
             if (exiting) return;
-            if (syncState == SettingsSyncState.SaveFailed) { SaveAndApply(); return; }
+            if (syncState == SettingsSyncState.SaveFailed) { if (SettingsSync.RetryOnActivation(syncState, elevated)) SaveAndApply(); return; }
             // A slider value still waiting for its save would be overwritten: check on a later activation.
             if (thresholdTimer != null && thresholdTimer.IsEnabled) return;
-            FileStamp now = SettingsStore.Stamp(settingsPath);
+            // Both reads are bounded: a file another process holds must not freeze the window. A read that ran out of
+            // time counts as unreadable, and while it is still stuck the next activation reads nothing.
+            string path = settingsPath;
+            FileStamp now;
+            if (!settingsReads.TryRun(() => SettingsStore.Stamp(path), SettingsReadLimit, out now)) return;
             // Unchanged, unreadable or deleted: nothing to apply (the next save writes the file again).
             if (!now.Exists || now.Equals(stamp)) return;
             syncState = SettingsSync.Next(syncState, SettingsSyncEvent.DiskChanged);
             AppSettings disk;
-            if (!SettingsStore.TryLoad(settingsPath, out disk))
+            if (!settingsReads.TryRun(() => { AppSettings read; return SettingsStore.TryLoad(path, out read) ? read : null; }, SettingsReadLimit, out disk)
+                || disk == null)
             {
                 // Locked, too big or refused: keep running on the current settings and try on a later activation.
                 syncState = SettingsSync.Next(syncState, SettingsSyncEvent.ReloadFailed);
