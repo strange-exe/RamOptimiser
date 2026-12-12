@@ -1,68 +1,209 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/400.css";
-@import "@fontsource/ibm-plex-sans/500.css";
-@import "@fontsource/ibm-plex-sans/600.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+/* Latin subsets only: the page is English. No ".css" on the paths: the display package's export map adds it. */
+@import "@fontsource/big-shoulders-display/latin-800";
+@import "@fontsource/public-sans/latin-400";
+@import "@fontsource/public-sans/latin-600";
 
-/* Obsidian: one dark surface mode. Tokens are the only colours components use (design.md, Website). */
-@theme {
-  --color-canvas: #08080a;
-  --color-surface: #0e0e12;
-  --color-surface-2: #15151b;
-  --color-hairline: #25252d;
-  --color-hairline-strong: #3a3a45;
-  --color-text: #ededf2;
-  --color-muted: #a2a3b0;
-  --color-ember: #ff7a45;
-  --color-sheen: #8ea9cc;
-  --color-inuse: #d4d5de;
-  --color-free: #2c2c36;
-  --color-ok: #6fd3a0;
-  --color-care: #f0b45a;
+/* Yard: a concrete ground, ink rules, one signal yellow, and three block colours (design.md, Website redesign).
+   Light and dark each have their own values; scripts/contrast.mjs reads both blocks from this file. */
+:root {
+  color-scheme: light dark;
+  --ground: #d8dad9;
+  --ink: #15171a;
+  --muted: #3f4247;
+  --accent: #f2b705;
+  --on-accent: #15171a;
+  --ok: #1b6430;
+  --care: #734900;
+  --inuse: #8f3526;
+  --mod: #b44f08;
+  --standby: #285a8c;
+  --inv: #15171a;
+  --inv-ink: #eceeed;
+  --inv-muted: #c2c5c4;
+  /* The main button inside an inverted block: yellow on the dark block, black on the light one. */
+  --inv-action: #f2b705;
+  --on-inv-action: #15171a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #14161a;
+    --ink: #eceeed;
+    --muted: #c2c5c4;
+    --ok: #7fd08c;
+    --care: #f0b45a;
+    --inuse: #e07b63;
+    --mod: #f0a04b;
+    --standby: #7fb0e0;
+    --inv: #d8dad9;
+    --inv-ink: #15171a;
+    --inv-muted: #3f4247;
+    --inv-action: #15171a;
+    --on-inv-action: #eceeed;
+  }
+}
 
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+/* Tokens are the only colours components use. */
+@theme inline {
+  --color-ground: var(--ground);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-care: var(--care);
+  --color-inv: var(--inv);
+  --color-inv-ink: var(--inv-ink);
+  --color-inv-muted: var(--inv-muted);
+  --color-inv-action: var(--inv-action);
+  --color-on-inv-action: var(--on-inv-action);
 
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-quint: cubic-bezier(0.64, 0, 0.78, 0);
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Big Shoulders Display", Impact, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
   html {
-    background: var(--color-canvas);
-    color: var(--color-text);
+    background: var(--ground);
+    color: var(--ink);
     font-family: var(--font-sans);
-    color-scheme: dark;
     scroll-behavior: smooth;
-    -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--ink) var(--ground);
+    accent-color: var(--ink);
+    caret-color: var(--ink);
+    -webkit-text-size-adjust: 100%;
   }
   body {
     margin: 0;
-    background: var(--color-canvas);
+    background: var(--ground);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.92;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  a {
+    text-underline-offset: 4px;
+  }
+  /* The press (active:scale) eases in and out. Colours switch at once, so a fill and its label never disagree. */
+  a,
+  button {
+    transition: transform 120ms var(--ease-out-expo);
   }
   ::selection {
-    background: color-mix(in srgb, var(--color-ember) 35%, transparent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
   :focus-visible {
-    outline: 2px solid var(--color-text);
+    outline: 3px solid var(--ink);
     outline-offset: 3px;
-    border-radius: 6px;
+  }
+  .inverted :focus-visible {
+    outline-color: var(--inv-ink);
   }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
+    a,
+    button {
+      transition: none;
+    }
   }
 }
 
-/* Fixed, non-interactive grain over everything: the obsidian surface is never flat black. */
-.grain::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 60;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+@layer components {
+  /* The yard: four bays sized to what they hold. components/Yard.tsx creates the blocks and moves them between
+     bays itself, so they are styled by class here and not by utilities. */
+  .yard {
+    display: grid;
+    grid-template-columns: 5fr 2fr 3fr 2fr;
+    gap: 8px;
+  }
+  .yard-plot {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    align-content: flex-start;
+    gap: 4px;
+    height: var(--plot, 260px);
+    padding: 6px;
+    border: 2px solid var(--ink);
+    border-top-style: dashed;
+  }
+  .yard-blk {
+    width: calc((100% - 16px) / 5);
+    aspect-ratio: 1.5;
+    background: var(--inuse);
+  }
+  .yard-plot[data-bay="mod"] .yard-blk {
+    width: calc((100% - 4px) / 2);
+    background: var(--mod);
+  }
+  .yard-plot[data-bay="standby"] .yard-blk {
+    width: calc((100% - 8px) / 3);
+    background: var(--standby);
+  }
+  .yard-plot[data-bay="free"] .yard-blk {
+    width: calc((100% - 4px) / 2);
+    background: transparent;
+    border: 2px solid var(--ink);
+  }
+  .yard-name {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 1px 7px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 800 17px/1.35 var(--font-display);
+    letter-spacing: 0.02em;
+  }
+  .yard-val {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 480px) {
+    .yard {
+      gap: 5px;
+    }
+    .yard-name {
+      padding: 1px 3px;
+      font-size: 12px;
+    }
+    .yard-val {
+      font-size: 13px;
+    }
+  }
+
+  /* The result landing at the end of the intro. Skipping the intro shows it without the pop. */
+  .freed-pop {
+    animation: freed-pop 260ms var(--ease-out-expo) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .freed-pop {
+      animation: none;
+    }
+  }
+}
+
+@keyframes freed-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }

@@ -1,149 +1,167 @@
-import { ArrowDown, CheckCircle, Gauge, Power, ShieldCheck, Terminal, Warning } from "@phosphor-icons/react";
-import { motion, useReducedMotion } from "motion/react";
-import { CardSpotlight } from "./components/ui/card-spotlight";
-import { Spotlight } from "./components/ui/spotlight";
-import { StickySteps, type Step } from "./components/ui/sticky-steps";
+import { Check, ShieldCheck, Warning, X } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { CopyHash } from "./components/CopyHash";
 import { DownloadButton, PortableZipLink } from "./components/DownloadButton";
-import { HeroDemo } from "./components/HeroDemo";
-import { MemoryBar, MemoryLegend, loadPercent, type Mem } from "./components/MemoryMap";
-import { Reveal } from "./components/Reveal";
+import { HeroYard } from "./components/HeroYard";
+import { Yard, type YardMove } from "./components/Yard";
 import { primary, release } from "./lib/release";
-import { formatBytes } from "./lib/utils";
+import { formatBytes, versionLabel } from "./lib/utils";
 
-const ease = [0.22, 1, 0.36, 1] as const;
+const wrap = "mx-auto max-w-[1200px] px-6";
+const section = "border-t-2 border-ink py-[60px] md:py-24";
+const h2 = "max-w-[14ch] text-[clamp(2.6rem,6vw,4.4rem)]";
+const h3 = "font-display leading-none font-extrabold";
+const kind = release.setup ? "installer" : "zip";
 
-const steps: (Step & { mem: Mem })[] = [
+// Step n shows stage n of lib/yard.ts in the yard beside it.
+const steps = [
   {
     title: "Merge identical pages",
     body: "Windows 10 and 11 can keep one copy of pages that hold the same bytes. This runs first so the passes after it start from less.",
-    cost: "a moment of CPU",
-    mem: { inuse: 12.4, modified: 1.2, standby: 1.4, free: 1.0 },
+    cost: "Costs a moment of CPU",
   },
   {
     title: "Trim what programs hold",
     body: "Every process gives back the pages it isn't touching. In use drops sharply; those pages move to the modified and standby lists.",
-    cost: "programs page memory back in as they use it",
-    mem: { inuse: 11.2, modified: 1.6, standby: 2.2, free: 1.0 },
+    cost: "Costs: programs page memory back in as they use it",
   },
   {
     title: "Write the modified list",
     body: "Changed pages are written to disk so they become plain cache. Writing them can refill the compression store, so the trim repeats.",
-    cost: "a burst of disk writes",
-    mem: { inuse: 11.0, modified: 0.3, standby: 3.6, free: 1.1 },
+    cost: "Costs a burst of disk writes",
   },
   {
     title: "Repeat only while it pays",
     body: "Another pass runs only if the last one freed at least 256 MB or 2% of RAM, up to three passes. Then it stops.",
-    cost: "about five seconds more than one pass",
-    mem: { inuse: 10.9, modified: 0.2, standby: 3.6, free: 1.3 },
+    cost: "Costs about five seconds more than one pass",
   },
   {
     title: "Drop the lowest-priority cache",
     body: "Only the cache Windows values least is released. The full standby purge is off by default, because that cache makes apps open fast.",
-    cost: "small",
-    mem: { inuse: 10.9, modified: 0.2, standby: 3.5, free: 1.4 },
+    cost: "Costs little",
   },
 ];
 
+// The launch fact, stated once, as data.
+function ReleaseBand() {
+  const facts = [
+    ["Out now", `Version ${versionLabel(release.tag)}`],
+    ["Size", `${formatBytes(primary.size)} ${kind}`],
+    ["Runs on", "Windows 10 and 11, 64-bit"],
+  ];
+  return (
+    <div className="bg-accent text-sm font-semibold text-on-accent min-[481px]:text-[15px]">
+      <dl className={`${wrap} flex flex-wrap gap-x-7 gap-y-1 py-[9px]`}>
+        {facts.map(([k, v]) => (
+          <div key={k} className="flex gap-2 last:max-[480px]:hidden">
+            <dt className="font-normal">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function Nav() {
+  const link = "inline-flex min-h-11 items-center hover:underline";
   return (
-    <header className="fixed inset-x-0 top-4 z-40 flex justify-center px-4">
-      <nav
-        aria-label="Main"
-        className="flex w-full max-w-3xl items-center justify-between gap-4 rounded-full border border-hairline bg-canvas/70 py-1.5 pr-1.5 pl-5 backdrop-blur-xl"
-      >
-        <a href="#top" className="flex min-h-11 items-center gap-2.5 font-medium text-text">
-          <img src="/favicon.ico" alt="" width={20} height={20} className="size-5" />
-          RamOptimiser
-        </a>
-        <div className="hidden items-center gap-1 text-sm text-muted md:flex">
-          <a href="#how" className="rounded-full px-3 py-2.5 transition-colors hover:text-text">How it works</a>
-          <a href="#when" className="rounded-full px-3 py-2.5 transition-colors hover:text-text">When it helps</a>
-          <a href="#features" className="rounded-full px-3 py-2.5 transition-colors hover:text-text">Features</a>
-        </div>
-        <a
-          href="#download"
-          className="inline-flex min-h-10 items-center rounded-full bg-text px-4 text-sm font-semibold text-canvas transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97]"
-        >
-          Download
-        </a>
+    <div className={`${wrap} flex items-center justify-between gap-4 py-3.5`}>
+      <a href="#top" className="font-display text-[26px] leading-none font-extrabold">
+        RamOptimiser
+      </a>
+      <nav aria-label="Main" className="hidden md:block">
+        <ul className="flex flex-wrap gap-x-[22px] gap-y-1">
+          <li><a href="#how" className={link}>How it works</a></li>
+          <li><a href="#when" className={link}>When it helps</a></li>
+          <li><a href="#features" className={link}>Features</a></li>
+        </ul>
       </nav>
-    </header>
+      <a
+        href="#download"
+        className="inline-flex min-h-11 items-center rounded-sm bg-ink px-4 font-semibold text-ground hover:bg-accent hover:text-on-accent active:scale-[0.97]"
+      >
+        Download
+      </a>
+    </div>
   );
 }
 
+// On phones the left column dissolves (display: contents) so the yard can sit directly under the headline and the
+// intro plays in the first screen.
 function Hero() {
-  const reduce = useReducedMotion();
-  const enter = (d: number) =>
-    reduce ? {} : { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: d, ease } };
   return (
-    <section id="top" className="relative isolate overflow-hidden pt-36 pb-24 md:pt-44 md:pb-32">
-      <Spotlight />
-      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
-        <div>
-          <h1 className="max-w-[15ch] text-[2.6rem] leading-[1.04] font-medium tracking-[-0.03em] text-text sm:text-6xl lg:text-[4.1rem]">
-            Free memory when Windows is short of it
-          </h1>
-          <motion.p {...enter(0.15)} className="mt-6 max-w-[44ch] text-lg leading-relaxed text-muted">
-            A small memory cleaner for Windows. It trims what programs hold, flushes the cache it can, and tells you
-            plainly what each clean costs and when it won't help.
-          </motion.p>
-          <motion.div {...enter(0.3)} className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <DownloadButton />
-            <a href="#how" className="inline-flex min-h-11 items-center gap-2 text-[15px] text-text underline decoration-hairline-strong underline-offset-4 transition-colors hover:decoration-text">
-              How a clean works
-              <ArrowDown aria-hidden="true" weight="light" className="size-4" />
-            </a>
-          </motion.div>
-          <motion.div {...enter(0.4)} className="mt-6 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-            <p className="font-mono text-[13px] text-muted">
-              Windows 10 and 11, 64-bit. {formatBytes(primary.size)} {release.setup ? "installer" : "zip"}. Built {release.built}.
-            </p>
-            <PortableZipLink />
-          </motion.div>
+    <div id="top" className={`${wrap} grid grid-cols-[minmax(0,1fr)] pt-3 pb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-end lg:gap-12 lg:pt-10 lg:pb-[88px]`}>
+      <div className="contents lg:block">
+        <h1 className="order-1 max-w-[11ch] text-[clamp(3.4rem,8.6vw,6rem)]">Free memory when Windows is short of it</h1>
+        <p className="order-3 mt-[30px] max-w-[40ch] text-[19px] font-semibold lg:mt-[22px]">
+          A small memory cleaner for Windows. It trims what programs hold, flushes the cache it can, and tells you
+          plainly what each clean costs and when it won't help.
+        </p>
+        <div className="order-4 mt-[26px] flex flex-wrap items-center gap-x-[22px] gap-y-2.5">
+          <DownloadButton />
+          <a href="#how" className="inline-flex min-h-11 items-center underline hover:decoration-2">
+            How a clean works
+          </a>
         </div>
-        <motion.div {...(reduce ? {} : { initial: { opacity: 0, y: 40, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: 1.1, delay: 0.2, ease } })}>
-          <HeroDemo />
-        </motion.div>
+        <div className="order-5 mt-3.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted">
+          <p>
+            Windows 10 and 11, 64-bit. {formatBytes(primary.size)} {kind}. Built {release.built}.
+          </p>
+          <PortableZipLink className="text-sm text-ink" />
+        </div>
       </div>
-    </section>
-  );
-}
-
-function StepPanel({ i }: { i: number }) {
-  const s = steps[i];
-  return (
-    <div className="rounded-[26px] border border-hairline bg-surface/50 p-1.5">
-      <div className="rounded-[20px] border border-hairline/80 bg-surface p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted">After step {i + 1}</span>
-          <span className="font-mono text-4xl font-medium tabular-nums text-text">{loadPercent(s.mem)}%</span>
-        </div>
-        <div className="mt-6">
-          <MemoryBar mem={s.mem} duration={0.7} />
-          <MemoryLegend mem={s.mem} />
-        </div>
+      <div className="order-2 mt-6 lg:mt-0">
+        <HeroYard />
       </div>
     </div>
   );
 }
 
+// One yard stays in view and moves to the step being read.
 function How() {
+  const list = useRef<HTMLOListElement>(null);
+  const [view, setView] = useState<{ stage: number; move: YardMove }>({ stage: 1, move: "none" });
+
+  useEffect(() => {
+    const items = list.current?.querySelectorAll("li");
+    if (!items) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (en.isIntersecting) setView({ stage: Number((en.target as HTMLElement).dataset.stage), move: "move" });
+        }
+      },
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    items.forEach((li) => io.observe(li));
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section id="how" aria-labelledby="how-title" className="scroll-mt-24 border-t border-hairline py-28 md:py-36">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <Reveal>
-          <h2 id="how-title" className="max-w-[20ch] text-4xl leading-[1.08] font-medium tracking-[-0.025em] text-text md:text-5xl">
-            What a clean does, step by step, and what each step costs
-          </h2>
-          <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-muted">
-            Windows doesn't waste RAM. Most "used" memory is live data or cache it hands back instantly. Cleaning moves
-            memory between lists, so every step has a price.
-          </p>
-        </Reveal>
-        <div className="mt-16 md:mt-20">
-          <StickySteps steps={steps} panel={(i) => <StepPanel i={i} />} />
+    <section id="how" aria-labelledby="how-title" className={section}>
+      <div className={wrap}>
+        <h2 id="how-title" className={h2}>What a clean does, step by step, and what each step costs</h2>
+        <p className="mt-[18px] max-w-[56ch] text-[19px]">
+          Windows doesn't waste RAM. Most "used" memory is live data or cache it hands back instantly. Cleaning moves
+          memory between lists, so every step has a price.
+        </p>
+        <div className="mt-14 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2 lg:items-start lg:gap-14">
+          {/* Beside the steps the yard holds at mid-screen, level with the step being read (the observer below
+              switches steps at the same line). On phones it is a bar pinned above the steps. */}
+          <div className="sticky top-0 z-10 bg-ground pt-2.5 pb-3 lg:top-[calc(50vh-160px)] lg:p-0">
+            <Yard stage={view.stage} move={view.move} className="[--plot:120px] lg:[--plot:260px]" />
+          </div>
+          <ol ref={list}>
+            {steps.map((s, i) => (
+              <li key={s.title} data-stage={i + 1} className="pt-2 pb-9 lg:flex lg:min-h-[52vh] lg:flex-col lg:items-start lg:justify-center lg:py-5">
+                <span aria-hidden="true" className={`${h3} block text-[44px] lg:text-[64px]`}>{i + 1}</span>
+                <h3 className={`${h3} mt-1.5 text-[34px]`}>{s.title}</h3>
+                <p className="mt-2.5 max-w-[44ch]">{s.body}</p>
+                <p className="mt-3.5 inline-block border-2 border-ink px-[9px] py-[3px] text-[15px] font-semibold">{s.cost}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
     </section>
@@ -161,40 +179,36 @@ function When() {
     "Memory that's really in use: it comes back within a minute, and the app tells you so",
     "Speeding up a slow disk or CPU: cleaning can't",
   ];
+  const title = `${h3} flex items-center gap-2.5 text-[34px]`;
+  const item = "border-t-2 border-current py-3.5";
   return (
-    <section id="when" aria-labelledby="when-title" className="scroll-mt-24 border-t border-hairline py-28 md:py-36">
-      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
-        <Reveal>
-          <h2 id="when-title" className="max-w-[14ch] text-4xl leading-[1.08] font-medium tracking-[-0.025em] text-text md:text-5xl">
-            When it helps, and when it won't
-          </h2>
-          <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-muted">
-            Most cleaners promise speed. This one tells you when to leave memory alone.
-          </p>
-        </Reveal>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 sm:grid-cols-2">
-          <Reveal delay={0.05}>
-            <h3 className="flex items-center gap-2 text-lg font-medium text-text">
-              <CheckCircle aria-hidden="true" weight="light" className="size-5 text-ok" />
+    <section id="when" aria-labelledby="when-title" className={section}>
+      <div className={wrap}>
+        <h2 id="when-title" className={h2}>When it helps, and when it won't</h2>
+        <p className="mt-[18px] max-w-[56ch] text-[19px]">Most cleaners promise speed. This one tells you when to leave memory alone.</p>
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] border-2 border-ink md:grid-cols-2">
+          <div className="p-7">
+            <h3 className={title}>
+              <Check aria-hidden="true" weight="bold" className="size-[26px] shrink-0" />
               It helps
             </h3>
-            <ul className="mt-5 space-y-4 border-t border-hairline pt-5">
+            <ul className="mt-[18px]">
               {helps.map((t) => (
-                <li key={t} className="text-base leading-relaxed text-muted">{t}</li>
+                <li key={t} className={item}>{t}</li>
               ))}
             </ul>
-          </Reveal>
-          <Reveal delay={0.12}>
-            <h3 className="flex items-center gap-2 text-lg font-medium text-text">
-              <Warning aria-hidden="true" weight="light" className="size-5 text-care" />
+          </div>
+          <div className="inverted bg-inv p-7 text-inv-ink">
+            <h3 className={title}>
+              <X aria-hidden="true" weight="bold" className="size-[26px] shrink-0" />
               It won't help
             </h3>
-            <ul className="mt-5 space-y-4 border-t border-hairline pt-5">
+            <ul className="mt-[18px]">
               {doesnt.map((t) => (
-                <li key={t} className="text-base leading-relaxed text-muted">{t}</li>
+                <li key={t} className={item}>{t}</li>
               ))}
             </ul>
-          </Reveal>
+          </div>
         </div>
       </div>
     </section>
@@ -203,107 +217,76 @@ function When() {
 
 function StartupRows() {
   const rows = [
-    { name: "Microsoft Edge (auto-launch)", verdict: "Safe to turn off", icon: CheckCircle, color: "text-ok", on: false },
-    { name: "Xbox Gaming Services", verdict: "Turn off with care", icon: Warning, color: "text-care", on: true },
-    { name: "Windows Defender", verdict: "Keep on", icon: ShieldCheck, color: "text-muted", on: true },
+    { name: "Microsoft Edge (auto-launch)", verdict: "Safe to turn off", icon: Check, color: "text-ok" },
+    { name: "Xbox Gaming Services", verdict: "Turn off with care", icon: Warning, color: "text-care" },
+    { name: "Windows Defender", verdict: "Keep on", icon: ShieldCheck, color: "" },
   ];
   return (
-    <ul className="mt-6 divide-y divide-hairline rounded-xl border border-hairline bg-canvas/60">
+    <ul className="mt-[18px]">
       {rows.map((r) => (
-        <li key={r.name} className="flex items-center justify-between gap-4 px-4 py-3">
-          <div className="min-w-0">
-            <div className="truncate text-sm text-text">{r.name}</div>
-            <div className={`mt-0.5 flex items-center gap-1.5 text-xs ${r.color}`}>
-              <r.icon aria-hidden="true" weight="light" className="size-3.5" />
-              {r.verdict}
-            </div>
-          </div>
-          <span className="font-mono text-xs text-muted">{r.on ? "On" : "Off"}</span>
+        <li key={r.name} className="flex justify-between gap-3.5 border-t border-ink py-[11px] text-[15px]">
+          <span>{r.name}</span>
+          <span className={`flex items-center gap-1.5 text-right font-semibold ${r.color}`}>
+            <r.icon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
+            {r.verdict}
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
+// Four ruled panels of unequal width: the two wide ones carry a real sample of what they describe.
 function Features() {
+  const panel = "min-w-0 border-ink p-7";
+  const title = `${h3} text-3xl`;
   return (
-    <section id="features" aria-labelledby="features-title" className="scroll-mt-24 border-t border-hairline py-28 md:py-36">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <Reveal>
-          <h2 id="features-title" className="max-w-[18ch] text-4xl leading-[1.08] font-medium tracking-[-0.025em] text-text md:text-5xl">
-            Everything else it does, quietly
-          </h2>
-        </Reveal>
-        <div className="mt-16 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-6">
-          <Reveal className="md:col-span-4">
-            <CardSpotlight className="h-full">
-              <div className="p-7">
-                <Power aria-hidden="true" weight="light" className="size-6 text-text" />
-                <h3 className="mt-5 text-xl font-medium text-text">Startup apps and services, with a verdict</h3>
-                <p className="mt-2 max-w-[52ch] text-base leading-relaxed text-muted">
-                  Every row says what it's for and what breaks if it's off. Protected rows say so instead of showing a switch.
-                </p>
-                <StartupRows />
-              </div>
-            </CardSpotlight>
-          </Reveal>
-          <Reveal className="md:col-span-2" delay={0.08}>
-            <CardSpotlight className="h-full">
-              <div className="flex h-full flex-col p-7">
-                <Gauge aria-hidden="true" weight="light" className="size-6 text-text" />
-                <h3 className="mt-5 text-xl font-medium text-text">Cleans on its own, sparingly</h3>
-                <p className="mt-2 text-base leading-relaxed text-muted">
-                  At a load you choose, from 50 to 99%. If memory stays full, the wait between cleans doubles.
-                </p>
-                <div className="mt-auto pt-8">
-                  <div className="flex justify-between font-mono text-xs text-muted">
-                    <span>50%</span>
-                    <span className="text-text">85%</span>
-                    <span>99%</span>
-                  </div>
-                  <div className="relative mt-2 h-1.5 rounded-full bg-surface-2 ring-1 ring-hairline">
-                    <span className="absolute inset-y-0 left-0 w-[71%] rounded-full bg-inuse" />
-                    <span aria-hidden="true" className="absolute top-1/2 left-[71%] size-4 -translate-1/2 rounded-full border-2 border-canvas bg-text" />
-                  </div>
-                </div>
-              </div>
-            </CardSpotlight>
-          </Reveal>
-          <Reveal className="md:col-span-2" delay={0.04}>
-            <CardSpotlight className="h-full">
-              <div className="p-7">
-                <div aria-hidden="true" className="grid size-10 place-items-center rounded-lg border border-hairline-strong bg-surface-2 font-mono text-sm text-text">
-                  71
-                </div>
-                <h3 className="mt-5 text-xl font-medium text-text">Load in the tray</h3>
-                <p className="mt-2 text-base leading-relaxed text-muted">
-                  The tray icon shows the current load. Hidden there, the app gives back the memory its own window used.
-                </p>
-              </div>
-            </CardSpotlight>
-          </Reveal>
-          <Reveal className="md:col-span-4" delay={0.1}>
-            <CardSpotlight className="h-full">
-              <div className="p-7">
-                <Terminal aria-hidden="true" weight="light" className="size-6 text-text" />
-                <h3 className="mt-5 text-xl font-medium text-text">A command line too</h3>
-                <p className="mt-2 max-w-[52ch] text-base leading-relaxed text-muted">
-                  <code className="font-mono text-sm text-text">ramopt.exe</code> cleans, reports and watches from a script.
-                  Exit codes say what failed.
-                </p>
-                <pre className="mt-6 overflow-x-auto rounded-xl border border-hairline bg-canvas p-4 font-mono text-[13px] leading-relaxed text-muted">
-                  <code>
-                    <span className="text-text">ramopt status</span>
-                    {"\n"}
-                    <span className="text-text">ramopt clean</span>
-                    {"                   # default areas\n"}
-                    <span className="text-text">ramopt watch --threshold 85</span>
-                    {"  # clean at 85%"}
-                  </code>
-                </pre>
-              </div>
-            </CardSpotlight>
-          </Reveal>
+    <section id="features" aria-labelledby="features-title" className={section}>
+      <div className={wrap}>
+        <h2 id="features-title" className={h2}>Everything else it does, quietly</h2>
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] border-2 border-ink md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className={`${panel} md:border-r-2`}>
+            <h3 className={title}>Startup apps and services, with a verdict</h3>
+            <p className="mt-2.5 max-w-[52ch]">
+              Every row says what it's for and what breaks if it's off. Protected rows say so instead of showing a switch.
+            </p>
+            <StartupRows />
+          </div>
+          <div className={`${panel} border-t-2 md:border-t-0`}>
+            <h3 className={title}>Cleans on its own, sparingly</h3>
+            <p className="mt-2.5">At a load you choose, from 50 to 99%. If memory stays full, the wait between cleans doubles.</p>
+            <div aria-hidden="true" className="mt-[22px] flex justify-between text-sm font-semibold tabular-nums">
+              <span>50%</span>
+              <span>Set to 85%</span>
+              <span>99%</span>
+            </div>
+            <div role="img" aria-label="Threshold set to 85 percent, on a scale from 50 to 99" className="relative mt-2 h-3.5 border-2 border-ink">
+              <span className="absolute inset-y-0 left-0 w-[71%] bg-ink" />
+            </div>
+          </div>
+          <div className={`${panel} border-t-2 md:border-r-2`}>
+            <h3 className={title}>A command line too</h3>
+            <p className="mt-2.5 max-w-[52ch]">
+              <code className="font-mono text-[0.92em]">ramopt.exe</code> cleans, reports and watches from a script. Exit
+              codes say what failed.
+            </p>
+            <pre tabIndex={0} className="inverted mt-[18px] overflow-x-auto bg-inv p-4 font-mono text-sm leading-[1.6] text-inv-ink">
+              <code>
+                {"ramopt status\n"}
+                {"ramopt clean                  "}
+                <span className="text-inv-muted"># default areas</span>
+                {"\nramopt watch --threshold 85   "}
+                <span className="text-inv-muted"># clean at 85%</span>
+              </code>
+            </pre>
+          </div>
+          <div className={`${panel} border-t-2`}>
+            <h3 className={title}>Load in the tray</h3>
+            <p className="mt-2.5">The tray icon shows the current load. Hidden there, the app gives back the memory its own window used.</p>
+            <span role="img" aria-label="Tray icon showing 71 percent" className="mt-[18px] inline-grid size-[52px] place-items-center bg-ink font-display text-[26px] leading-none font-extrabold text-ground">
+              71
+            </span>
+          </div>
         </div>
       </div>
     </section>
@@ -311,79 +294,72 @@ function Features() {
 }
 
 function Download() {
+  const facts = [
+    ["Needs", "Windows 10 or 11, 64-bit, with .NET Framework 4.8 (built into Windows 10 May 2019 Update and later)"],
+    ["To clean", "administrator rights; without them it shows status only"],
+    ["File", `${primary.file}, ${formatBytes(primary.size)}`],
+    ...(release.setup ? [["Portable", `${release.file}, ${formatBytes(release.size)}`]] : []),
+  ];
+  const label = "mt-6 text-[15px] font-semibold";
   return (
-    <section id="download" aria-labelledby="download-title" className="relative isolate scroll-mt-24 overflow-hidden border-t border-hairline py-28 md:py-36">
-      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-14 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
-        <Reveal>
-          <h2 id="download-title" className="max-w-[12ch] text-4xl leading-[1.08] font-medium tracking-[-0.025em] text-text md:text-5xl">
-            Download RamOptimiser
-          </h2>
-          <p className="mt-5 max-w-[40ch] text-lg leading-relaxed text-muted">
+    <section id="download" aria-labelledby="download-title" className="inverted bg-inv py-[60px] text-inv-ink md:py-24">
+      <div className={`${wrap} grid grid-cols-[minmax(0,1fr)] gap-9 lg:grid-cols-2 lg:items-start lg:gap-14`}>
+        <div>
+          <h2 id="download-title" className="max-w-[9ch] text-[clamp(3.2rem,9vw,6rem)]">Download RamOptimiser</h2>
+          <p className="mt-[18px] max-w-[56ch] text-[19px]">
             {release.setup
               ? "One installer with the desktop app, the command line and the README. It goes into Program Files with a Start menu entry and an uninstaller. Nothing to unzip, nothing to sign up for."
               : "One zip with the desktop app, the command line and the README. No installer, nothing to sign up for."}
           </p>
-          <div className="mt-9 flex flex-col items-start gap-4">
-            <DownloadButton />
+          <div className="mt-7 flex flex-col items-start gap-4">
+            <DownloadButton tone="inverted" />
             <PortableZipLink />
           </div>
-          <dl className="mt-10 space-y-3 text-sm">
-            {[
-              ["Needs", "Windows 10 or 11, 64-bit, with .NET Framework 4.8 (built into Windows 10 May 2019 Update and later)"],
-              ["To clean", "administrator rights; without them it shows status only"],
-              ["File", `${primary.file}, ${formatBytes(primary.size)}`],
-              ...(release.setup ? [["Portable", `${release.file}, ${formatBytes(release.size)}`]] : []),
-            ].map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-t border-hairline pt-3">
-                <dt className="text-muted">{k}</dt>
-                <dd className="text-text">{v}</dd>
+          <dl className="mt-8">
+            {facts.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3.5 border-t border-inv-muted py-3 text-[15px]">
+                <dt className="text-inv-muted">{k}</dt>
+                <dd className="break-words">{v}</dd>
               </div>
             ))}
           </dl>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="rounded-[26px] border border-hairline bg-surface/50 p-1.5">
-            <div className="rounded-[20px] border border-hairline/80 bg-surface p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-              <h3 className="text-lg font-medium text-text">Check the file before you run it</h3>
-              <p className="mt-2 text-base leading-relaxed text-muted">
-                The app isn't code-signed yet, so Windows SmartScreen may warn the first time
-                {release.setup ? " and the installer's admin prompt says Unknown publisher" : ""}. Compare the hash below
-                with the one PowerShell prints, then choose More info and Run anyway.
-              </p>
-              <h4 className="mt-6 text-sm font-medium text-muted">SHA-256{release.setup ? " of the installer" : ""}</h4>
-              <div className="mt-2">
-                <CopyHash hash={primary.sha256} />
-              </div>
-              <pre className="mt-2 whitespace-pre-wrap break-all rounded-xl border border-hairline bg-canvas p-4 font-mono text-[13px] text-text">
-                <code>Get-FileHash .\{primary.file}</code>
-              </pre>
-              {release.setup && (
-                <>
-                  <h4 className="mt-6 text-sm font-medium text-muted">SHA-256 of the portable zip</h4>
-                  <div className="mt-2">
-                    <CopyHash hash={release.sha256} label="Copy the portable zip's SHA-256" />
-                  </div>
-                </>
-              )}
-              <div className="mt-6 flex gap-3 rounded-xl border border-hairline bg-surface-2 p-4">
-                <ShieldCheck aria-hidden="true" weight="light" className="mt-0.5 size-5 shrink-0 text-text" />
-                {release.setup ? (
-                  <p className="text-sm leading-relaxed text-muted">
-                    <span className="text-text">The installer puts the app in C:\Program Files\RAM Optimiser,</span> which only
-                    administrators can change, so Start with Windows is safe to turn on. With the portable zip, copy the two exes
-                    to such a folder first: the start-up task runs the app as administrator, so it shouldn't run from Downloads.
-                  </p>
-                ) : (
-                  <p className="text-sm leading-relaxed text-muted">
-                    <span className="text-text">Before you turn on Start with Windows,</span> copy the two exes to a folder only
-                    administrators can change, such as C:\Program Files\RamOptimiser. The start-up task runs the app as
-                    administrator, so it shouldn't run from Downloads.
-                  </p>
-                )}
-              </div>
-            </div>
+        </div>
+        <div className="border-2 border-inv-ink p-[26px]">
+          <h3 className={`${h3} text-3xl`}>Check the file before you run it</h3>
+          <p className="mt-2.5 text-inv-muted">
+            The app isn't code-signed yet, so Windows SmartScreen may warn the first time
+            {release.setup ? " and the installer's admin prompt says Unknown publisher" : ""}. Compare the hash below with
+            the one PowerShell prints, then choose More info and Run anyway.
+          </p>
+          <h4 className={label}>SHA-256{release.setup ? " of the installer" : ""}</h4>
+          <div className="mt-2">
+            <CopyHash hash={primary.sha256} />
           </div>
-        </Reveal>
+          <pre className="border border-inv-muted p-3 font-mono text-sm break-all whitespace-pre-wrap">
+            <code>Get-FileHash .\{primary.file}</code>
+          </pre>
+          {release.setup && (
+            <>
+              <h4 className={label}>SHA-256 of the portable zip</h4>
+              <div className="mt-2">
+                <CopyHash hash={release.sha256} label="Copy the portable zip's SHA-256" />
+              </div>
+            </>
+          )}
+          {release.setup ? (
+            <p className="mt-6 text-inv-muted">
+              The installer puts the app in C:\Program Files\RAM Optimiser, which only administrators can change, so Start
+              with Windows is safe to turn on. With the portable zip, copy the two exes to such a folder first: the
+              start-up task runs the app as administrator, so it shouldn't run from Downloads.
+            </p>
+          ) : (
+            <p className="mt-6 text-inv-muted">
+              Before you turn on Start with Windows, copy the two exes to a folder only administrators can change, such as
+              C:\Program Files\RamOptimiser. The start-up task runs the app as administrator, so it shouldn't run from
+              Downloads.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -391,14 +367,14 @@ function Download() {
 
 export default function App() {
   return (
-    <div className="grain min-h-dvh">
-      <a
-        href="#main"
-        className="sr-only z-50 rounded-full bg-text px-4 py-2 text-canvas focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
+    <>
+      <a href="#main" className="sr-only z-50 bg-ink px-3.5 py-2.5 text-ground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
-      <Nav />
+      <header>
+        <ReleaseBand />
+        <Nav />
+      </header>
       <main id="main">
         <Hero />
         <How />
@@ -406,12 +382,12 @@ export default function App() {
         <Features />
         <Download />
       </main>
-      <footer className="border-t border-hairline py-12">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
+      <footer className="py-7 text-sm text-muted">
+        <div className={`${wrap} flex flex-wrap justify-between gap-2`}>
           <p>RamOptimiser. An independent tool; its cleaning areas follow Mem Reduct's, with none of its code.</p>
-          <p className="font-mono">Built {release.built}</p>
+          <p>Built {release.built}</p>
         </div>
       </footer>
-    </div>
+    </>
   );
 }

@@ -517,3 +517,85 @@ skip link visible on focus, focus order follows reading order, download zip, fav
 with the right bytes, build audit (frontend-build-hardening) clean. Not run: reduced-motion emulation (code paths
 read: MotionConfig "user", Reveal and Spotlight static, hero demo shows the final state), Firefox and WebKit,
 grayscale/blur shots, real-device phone.
+
+## Website redesign: Yard (picked by the owner on 2026-12-12)
+
+This replaces the Obsidian website design above. Owner's words, in order: look "B. Yard" from three rendered
+options (`.claude/design/site-options-2.html`); "i meant the landing page but it should feel like a launch"; then,
+on the rendered preview (`.claude/design/landing-yard.html`), "Yes, build it".
+
+- Concept: memory is never made, only moved, like containers between bays in a yard. A clean is blocks changing
+  bays, so the page can show what a clean costs instead of promising speed.
+- Signature: the yard. Four bays (in use, modified, standby, free) holding 32 blocks of half a gigabyte each on a
+  16 GB example PC. It is the hero picture, the "how it works" picture and the launch moment.
+- The launch: a yellow release band states the release as data (version, size, platform), and the hero yard plays
+  one clean by itself in about four seconds. Blocks drop in, four steps move them between bays, the result lands.
+  It never covers the headline or the download button, any input skips it, and it can be replayed.
+- Rut named and refused: the dark utility page with a glowing gauge and a row of feature cards (the old design was
+  close to it), and its opposite, the pastel friendly-cleaner page.
+- References (VoltAgent/awesome-design-md, fetched 2026-12-12), chosen for the hero facet: Figma (colour blocks are
+  the depth, no shadows, hierarchy from weight) and Miro (black main action, the product itself as the picture).
+  Departure from Miro: the download block's button is yellow, because that block is inverted and black can't lead there.
+- Composition: split hero (headline left, yard right; on phones the yard sits directly under the headline); a
+  sticky yard beside five numbered steps; a two-halved block for helps / won't help; four unequal ruled panels for
+  the other features; a full-width inverted download block.
+- Light and dark, from `prefers-color-scheme`: the page is read on the Windows desktop it is about, in whichever
+  mode that PC uses. Each mode has its own tokens; the download block inverts in both.
+- Type: Big Shoulders Display 800 (headings, bay labels, the freed figure) and Public Sans 400/600 (everything
+  else), self-hosted through @fontsource 5.3.0 (OFL). Monospace only for the command line and the hash.
+- Motion: one authored moment (the intro). Blocks move by FLIP on `transform` only, about 460 ms with a slight
+  overshoot (they are objects being set down); the drop-in eases out. The sticky yard moves to the step in view.
+  Reduced motion: the hero shows the finished clean at once and blocks change bays without movement.
+- Stack change: `motion`, the Aceternity components, `clsx` and `tailwind-merge` are removed; the yard animates
+  with the Web Animations API. The yard's numbers live in `site/src/lib/yard.ts` with unit tests (`npm test`).
+- Voice (plain, exact, unhurried): headline "Free memory when Windows is short of it"; button "Download for
+  Windows"; result "2.7 GB moved out of use. Nothing was created."; copy failure "Couldn't copy. Select the hash
+  and copy it yourself."
+
+### Yard tokens (`site/src/index.css`)
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| ground | #D8DAD9 | #14161A | page (cool concrete, not cream) |
+| ink | #15171A | #ECEEED | text, rules, main button fill, focus ring |
+| muted | #3F4247 | #C2C5C4 | secondary text |
+| accent | #F2B705 | #F2B705 | release band, bay labels, freed figure, selection |
+| on-accent | #15171A | #15171A | text on the accent |
+| ok / care | #1B6430 / #734900 | #7FD08C / #F0B45A | startup verdicts, always with an icon and words |
+| inuse / mod / standby | #8F3526 / #B44F08 / #285A8C | #E07B63 / #F0A04B / #7FB0E0 | block fills (free blocks are outlined, not filled) |
+| inv / inv-ink / inv-muted | #15171A / #ECEEED / #C2C5C4 | #D8DAD9 / #15171A / #3F4247 | inverted blocks (download, "won't help") |
+| inv-action / on-inv-action | #F2B705 / #15171A | #15171A / #ECEEED | the download button inside the inverted block |
+
+Changes from the approved preview, each found by a check while building:
+- The last stage draws 0 / 7 / 3 blocks in Modified / Standby / Free (the preview drew 1 / 6 / 3 while labelling
+  Standby 3.5 GB). `npm test` holds every bay to within one block of its figure.
+- In dark mode the download button is black on the light inverted block. Yellow there measured 1.29:1.
+- The result line has its own fixed-height row, so the figure landing moves nothing (it used to push the yard up).
+- Owner, 2026-12-12: "stop the right diagram here only, it unnecessarily goes above with 1 but then sticks to top
+  empty bottom with 2,3,4". Beside the steps the yard now holds at mid-screen (`top: calc(50vh - 160px)`) and each
+  step's text is centred in its block, so the yard is level with the step being read. On phones it stays a bar
+  pinned above the steps.
+
+### Contrast (Yard, computed by `site/scripts/contrast.mjs` from `index.css`, 2026-12-12; all 30 pass)
+
+Lowest text pairs: light, ok on ground 5.13:1 and care on ground 5.57:1; dark, muted on the inverted block 7.18:1.
+Body text: 12.79:1 light, 15.54:1 dark. Block fills against the ground (needs 3:1): lowest is mod in light, 3.68:1.
+The yellow band against the light ground is 1.29:1 by design: it carries its facts as text at 9.88:1.
+
+### Verified (Yard, 2026-12-12)
+
+Production build, driven by a Playwright 1.62.0 script kept outside the repo (`.claude/verify/site-yard/pw/check.mjs`):
+626 checks, 0 failed, in Chromium 151, Firefox 153 and WebKit 26.5, at 1440x900, 2000x1200 and 390x844 (plus
+320 wide for overflow), light and dark, each scheme asserted active. Covered: the intro starts, ends on the
+finished clean with all 32 blocks visible and at rest, and shifts nothing when the result lands; a key press skips
+it; replay restarts it; reduced motion shows the result at once and nothing moves; the sticky yard shows the right
+stage for each step and holds at mid-screen level with it; no horizontal scroll; no console or network errors;
+fonts loaded from the site itself; release facts and the download link match `release.json`; tab order, a focus
+ring on every stop, targets of at least 24 px; the copy button copies and says so; favicon and apple-touch-icon
+bytes; axe-core 4.14.1 with WCAG 2.2 AA and best-practice tags, 0 violations in both schemes. Screenshots,
+grayscale and blur shots reviewed. Also run: `npm test` (10 pass), `npm run contrast`, `npm run build`,
+`npm audit` (0 vulnerabilities), the frontend-build-hardening audit of `dist` (clean), gitleaks on the changed
+files (clean). JS is 79 KB gzip, CSS 5 KB, three woff2 files of about 15 KB each.
+Not verified: a real phone, a screen reader, 200% zoom (320 px width stands in for it), Core Web Vitals, a
+before/after comparison (no screenshots of the Obsidian site were kept), the installer variant of the copy (the
+current `release.json` has no `setup`), and WebKit's link tabbing (this WebKit build tabs only to buttons).

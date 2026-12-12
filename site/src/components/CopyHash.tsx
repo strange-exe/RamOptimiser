@@ -1,7 +1,8 @@
 import { Check, Copy } from "@phosphor-icons/react";
 import { useState } from "react";
 
-// The full SHA-256, selectable, with a copy button that confirms in words (announced politely).
+// The full SHA-256, selectable, with a copy button that confirms in words (announced politely). It sits inside
+// the inverted download block, so it uses the inverted tokens.
 export function CopyHash({ hash, label = "Copy SHA-256" }: { hash: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   async function copy() {
@@ -16,19 +17,18 @@ export function CopyHash({ hash, label = "Copy SHA-256" }: { hash: string; label
   return (
     <div>
       <div className="flex items-start gap-3">
-        <code className="min-w-0 flex-1 break-all rounded-xl border border-hairline bg-canvas px-4 py-3 font-mono text-[13px] leading-relaxed text-text select-all">
-          {hash}
-        </code>
+        <code className="min-w-0 flex-1 border border-inv-muted p-3 font-mono text-sm break-all select-all">{hash}</code>
         <button
           type="button"
           onClick={copy}
           aria-label={label}
-          className="grid size-11 shrink-0 place-items-center rounded-xl border border-hairline-strong text-text transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-surface-2 active:scale-95"
+          data-copy-state={state}
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-sm border-2 border-inv-ink hover:bg-inv-ink hover:text-inv active:scale-[0.97]"
         >
-          {state === "copied" ? <Check weight="light" className="size-5 text-ok" /> : <Copy weight="light" className="size-5" />}
+          {state === "copied" ? <Check weight="bold" className="size-5" /> : <Copy weight="bold" className="size-5" />}
         </button>
       </div>
-      <p aria-live="polite" className="mt-2 min-h-5 text-sm text-muted">
+      <p aria-live="polite" className="mt-2 min-h-6 text-sm text-inv-muted">
         {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy. Select the hash and copy it yourself." : ""}
       </p>
     </div>

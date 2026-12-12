@@ -349,7 +349,7 @@ terminal. The same escaping applies to `--json` output. The file is kept under
 
 ## Website
 
-`site/` is the download page (Vite, React, Tailwind, motion), a static build with the downloads served from the
+`site/` is the download page (Vite, React, Tailwind), a static build with the downloads served from the
 same host (or, with `-Repo owner/name`, from that repo's GitHub Release).
 
 ```powershell
@@ -363,7 +363,8 @@ found in its usual install folders) and writes it to `release.json` as the `setu
 then offers, with the zip as the portable option. Without Inno Setup it warns, makes the zip only, and the site
 offers the zip. It never runs the exes or the setup.
 
-`npm run contrast` checks the colour pairs the site uses. Host `site\dist` anywhere static; the page's CSP is in
+`npm test` checks the numbers behind the page's memory map (Node 24 or later, no test library), and
+`npm run contrast` checks the colour pairs the site uses in light and in dark. Host `site\dist` anywhere static; the page's CSP is in
 `index.html` (add `frame-ancestors 'self'` as a response header, since a meta tag can't set it).
 
 ## Layout

@@ -7,17 +7,15 @@
     "dev": "vite --host 127.0.0.1 --port 5317 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5318 --strictPort",
-    "contrast": "node scripts/contrast.mjs"
+    "contrast": "node scripts/contrast.mjs",
+    "test": "node --test \"src/**/*.test.mjs\""
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "5.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/big-shoulders-display": "5.3.0",
+    "@fontsource/public-sans": "5.3.0",
     "@phosphor-icons/react": "2.1.10",
-    "clsx": "2.1.1",
-    "motion": "14.11.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.0"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",

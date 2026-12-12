@@ -8,8 +8,8 @@
       content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#08080a" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f2b705" />
     <title>RamOptimiser: a memory cleaner for Windows that shows what it costs</title>
     <meta
       name="description"
@@ -20,6 +20,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="max-width: 40rem; margin: 3rem auto; padding: 0 1.5rem; font: 17px/1.55 system-ui, sans-serif">
+        RamOptimiser is a small, free memory cleaner for Windows 10 and 11. This page needs JavaScript to show
+        the rest. You can download the app from its
+        <a href="https://github.com/strange-exe/RamOptimiser/releases/latest">releases page on GitHub</a>.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
