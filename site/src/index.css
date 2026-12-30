@@ -101,10 +101,13 @@
   a {
     text-underline-offset: 4px;
   }
-  /* The press (active:scale) eases in and out. Colours switch at once, so a fill and its label never disagree. */
+  /* The press (active:scale) eases in and out. Colours switch at once, so a fill and its label never disagree.
+     Tailwind 4's scale utilities set the `scale` property, not `transform`, so both are listed. */
   a,
   button {
-    transition: transform 120ms var(--ease-out-expo);
+    transition:
+      transform 120ms var(--ease-out-expo),
+      scale 120ms var(--ease-out-expo);
   }
   ::selection {
     background: var(--accent);

@@ -35,5 +35,8 @@ export default defineConfig({
   build: {
     sourcemap: false,
     assetsInlineLimit: 0,
+    // Hex content hashes. A base64 hash is sometimes all letters ("index-DvChrieR.js"), which reads as a word to
+    // the build audit's leaked-name check; a hex one never does.
+    rolldownOptions: { output: { hashCharacters: "hex" } },
   },
 });
