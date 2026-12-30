@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The build-output test is not page markup: words in it ("inline") must not become utility classes. */
+@source not "../scripts/*.test.mjs";
 /* Latin subsets only: the page is English. No ".css" on the paths: the display package's export map adds it. */
 @import "@fontsource/big-shoulders-display/latin-800";
 @import "@fontsource/public-sans/latin-400";

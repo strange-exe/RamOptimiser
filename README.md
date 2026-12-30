@@ -364,7 +364,8 @@ then offers, with the zip as the portable option. Without Inno Setup it warns, m
 offers the zip. It never runs the exes or the setup.
 
 `npm test` checks the numbers behind the page's memory map (Node 24 or later, no test library), and
-`npm run contrast` checks the colour pairs the site uses in light and in dark. Host `site\dist` anywhere static; the page's CSP is in
+`npm run contrast` checks the colour pairs the site uses in light and in dark. After a build, `npm run test:build` checks
+that `site\dist` ships minified HTML, hashed and minified JS and CSS, and no source maps. Host `site\dist` anywhere static; the page's CSP is in
 `index.html` (add `frame-ancestors 'self'` as a response header, since a meta tag can't set it).
 
 ## Layout
