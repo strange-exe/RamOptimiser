@@ -1,5 +1,5 @@
 import { Check, ShieldCheck, Warning, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CopyHash } from "./components/CopyHash";
 import { DownloadButton, PortableZipLink } from "./components/DownloadButton";
 import { HeroYard } from "./components/HeroYard";
@@ -87,33 +87,62 @@ function Nav() {
   );
 }
 
-// On phones the left column dissolves (display: contents) so the yard can sit directly under the headline and the
-// intro plays in the first screen.
+// Tailwind's lg breakpoint, where the hero splits into two columns.
+const LG = "(min-width: 64rem)";
+let focusedBeforeSwitch: Element | null = null;
+const onLgChange = (cb: () => void) => {
+  const mq = window.matchMedia(LG);
+  const on = () => {
+    focusedBeforeSwitch = document.activeElement;
+    cb();
+  };
+  mq.addEventListener("change", on);
+  return () => mq.removeEventListener("change", on);
+};
+
+// Whether the page is at least lg wide. Moving nodes across the breakpoint can drop focus, so it is put back.
+function useWide() {
+  const wide = useSyncExternalStore(onLgChange, () => window.matchMedia(LG).matches, () => false);
+  useLayoutEffect(() => {
+    const el = focusedBeforeSwitch;
+    focusedBeforeSwitch = null;
+    if (el instanceof HTMLElement && el.isConnected && el !== document.activeElement) el.focus({ preventScroll: true });
+  }, [wide]);
+  return wide;
+}
+
+// On phones the yard sits directly under the headline, so the intro plays in the first screen; from lg it is a
+// column beside the text. Grid placement draws both layouts, and the source order follows the one on screen
+// (yard before the text on phones, after it beside the text), so Tab and screen readers meet things in the order
+// they are seen. The children are keyed, so crossing the breakpoint moves the yard rather than restarting it.
 function Hero() {
+  const wide = useWide();
+  const yard = (
+    <div key="yard" className="mt-6 lg:col-start-2 lg:row-span-full lg:mt-0">
+      <HeroYard />
+    </div>
+  );
   return (
-    <div id="top" className={`${wrap} grid grid-cols-[minmax(0,1fr)] pt-3 pb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-end lg:gap-12 lg:pt-10 lg:pb-[88px]`}>
-      <div className="contents lg:block">
-        <h1 className="order-1 max-w-[11ch] text-[clamp(3.4rem,8.6vw,6rem)]">Free memory when Windows is short of it</h1>
-        <p className="order-3 mt-[30px] max-w-[40ch] text-[19px] font-semibold lg:mt-[22px]">
-          A small memory cleaner for Windows. It trims what programs hold, flushes the cache it can, and tells you
-          plainly what each clean costs and when it won't help.
+    <div id="top" className={`${wrap} grid grid-cols-[minmax(0,1fr)] pt-3 pb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:grid-rows-[1fr_auto_auto_auto_auto] lg:items-end lg:gap-x-12 lg:pt-10 lg:pb-[88px]`}>
+      <h1 key="h1" className="max-w-[11ch] text-[clamp(3.4rem,8.6vw,6rem)] lg:col-start-1 lg:row-start-2">Free memory when Windows is short of it</h1>
+      {!wide && yard}
+      <p key="intro" className="mt-[30px] max-w-[40ch] text-[19px] font-semibold lg:col-start-1 lg:row-start-3 lg:mt-[22px]">
+        A small memory cleaner for Windows. It trims what programs hold, flushes the cache it can, and tells you
+        plainly what each clean costs and when it won't help.
+      </p>
+      <div key="actions" className="mt-[26px] flex flex-wrap items-center gap-x-[22px] gap-y-2.5 lg:col-start-1 lg:row-start-4">
+        <DownloadButton />
+        <a href="#how" className="inline-flex min-h-11 items-center underline hover:decoration-2">
+          How a clean works
+        </a>
+      </div>
+      <div key="meta" className="mt-3.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted lg:col-start-1 lg:row-start-5">
+        <p>
+          Windows 10 and 11, 64-bit. {formatBytes(primary.size)} {kind}. Built {release.built}.
         </p>
-        <div className="order-4 mt-[26px] flex flex-wrap items-center gap-x-[22px] gap-y-2.5">
-          <DownloadButton />
-          <a href="#how" className="inline-flex min-h-11 items-center underline hover:decoration-2">
-            How a clean works
-          </a>
-        </div>
-        <div className="order-5 mt-3.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted">
-          <p>
-            Windows 10 and 11, 64-bit. {formatBytes(primary.size)} {kind}. Built {release.built}.
-          </p>
-          <PortableZipLink className="text-sm text-ink" />
-        </div>
+        <PortableZipLink className="text-sm text-ink" />
       </div>
-      <div className="order-2 mt-6 lg:mt-0">
-        <HeroYard />
-      </div>
+      {wide && yard}
     </div>
   );
 }

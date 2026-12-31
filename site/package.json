@@ -9,7 +9,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 5318 --strictPort",
     "contrast": "node scripts/contrast.mjs",
     "test": "node --test \"src/**/*.test.mjs\"",
-    "test:build": "node --test scripts/build-output.test.mjs"
+    "test:build": "node --test scripts/build-output.test.mjs scripts/focus-order.test.mjs"
   },
   "dependencies": {
     "@fontsource/big-shoulders-display": "5.3.0",
